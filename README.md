@@ -99,21 +99,21 @@ The result is a high-quality `mandelbrot.png` image.
 
 ## Performance
 
-Benchmarks were run on an **Apple M5** system with Mojo 1.2.0 (2016d0cd)
+Benchmarks were run on an **Apple M5** system with Mojo 1.3.0 (421b1046)
 
-The `mandelbrot_simd` executable implements simd and multi-threading - multi-threading is using mojo's parallelize function from the
+The `mandelbrot_simd` executable implements simd, multi-threading and gpu optimisations - multi-threading is using mojo's parallelize function from the
 standard library. It sets up 4 threads on a M5 (which has 4 super cores + 6 efficiency cores) - this can not be increased.
 
 **Generating a 1000x750 data file:**
 ```sh
 time ./mandelbrot png=1 width=1000 height=750 > image.dat
-0.15s user 0.01s system 98% cpu 0.160 total
+0.15s user 0.01s system 99% cpu 0.158 total
 ```
 
 **Generating a 5000x5000 data file:**
 ```sh
 time ./mandelbrot png=1 width=5000 height=5000 > image.dat
-3.74s user 0.05s system 99% cpu 3.823 total
+3.72s user 0.05s system 99% cpu 3.785 total
 
 ```
 
@@ -121,28 +121,34 @@ time ./mandelbrot png=1 width=5000 height=5000 > image.dat
 
 ```sh
 time ./mandelbrot_simd png=1 width=5000 height=5000 simd=1 parallel=0 > image.dat
-0.56s user 0.04s system 98% cpu 0.604 total
+0.55s user 0.03s system 99% cpu 0.583 total
 ```
 
 **Generating a 5000x5000 data file with Multi-Thread:**
 
 ```sh
 time ./mandelbrot_simd png=1 width=5000 height=5000 simd=0 parallel=1 > image.dat
-3.88s user 0.05s system 366% cpu 1.074 total
+3.90s user 0.04s system 376% cpu 1.048 total
 ```
 
 **Generating a 5000x5000 data file with SIMD + Multi-Thread:**
 
 ```sh
 time ./mandelbrot_simd png=1 width=5000 height=5000 simd=1 parallel=1 > image.dat
-0.60s user 0.05s system 265% cpu 0.243 total
-```
+0.63s user 0.03s system 295% cpu 0.224 total
 
+```
 
 **Generating a 20000x20000 data file with SIMD + Multi-Thread:**
 ```sh
-time ./mandelbrot_simd png=1 width=20000 height=20000 simd=1 parallel=1 > image.dat
-8.84s user 0.50s system 283% cpu 3.297 total
+time ./mandelbrot_simd png=1 width=20000 height=20000 simd=1 parallel=1 gpu=0 > image.dat
+8.86s user 0.28s system 311% cpu 2.931 total
 
 ```
 
+**Generating a 20000x20000 data file with GPU (8 cores):**
+```sh
+time ./mandelbrot_simd png=1 width=20000 height=20000 simd=0 parallel=0 gpu=1 > image.dat
+1.10s user 0.38s system 82% cpu 1.788 total
+
+```

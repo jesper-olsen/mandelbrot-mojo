@@ -23,11 +23,16 @@ Usage:
     ./mandelbrot simd=1 parallel=1 png=1 width=5000 height=5000 > image.dat
 """
 
-from std.sys import argv, simd_width_of, num_physical_cores, stdout
+from std.sys import argv, simd_width_of, num_physical_cores, stdout, stderr
 from std.math import iota
 from std.memory.alloc import unsafe_alloc
 from std.atomic import Atomic
 from max.algorithm import parallelize  # lives in the `max` package since Mojo 1.0
+
+from std.math import ceildiv
+from max.gpu import global_idx
+from max.gpu.host import DeviceContext
+
 
 comptime float_type = DType.float32
 comptime int_type = DType.int32
@@ -39,6 +44,7 @@ struct Config(Copyable, Movable):
     var height: Int
     var png: Bool
     var simd: Bool
+    var gpu: Bool
     var parallel: Bool
     var ll_x: Float64
     var ll_y: Float64
@@ -51,6 +57,7 @@ struct Config(Copyable, Movable):
         self.height = 75
         self.png = False
         self.simd = False
+        self.gpu = False
         self.parallel = False
         self.ll_x = -1.2
         self.ll_y = 0.20
@@ -79,6 +86,55 @@ struct Grid(Movable):
     def free(self):
         self.data.unsafe_free()
 
+def mandelbrot_kernel_gpu(
+    output: MutPointer[Int32, MutUntrackedOrigin],
+    width: Int32, height: Int32,
+    ll_x: Float32, ur_y: Float32,
+    scale_x: Float32, scale_y: Float32,
+    max_iter: Int32,
+):
+    var col = global_idx.x
+    var row = global_idx.y
+    if col >= Int(width) or row >= Int(height):
+        return
+
+    var cx = ll_x + Float32(col) * scale_x
+    var cy = ur_y - Float32(row) * scale_y
+    var x: Float32 = 0
+    var y: Float32 = 0
+    var iters: Int32 = 0
+    while iters < max_iter:
+        var x2 = x * x
+        var y2 = y * y
+        if x2 + y2 > 4:
+            break
+        y = 2 * x * y + cy
+        x = x2 - y2 + cx
+        iters += 1
+    output[unsafe_offset=row * Int(width) + col] = max_iter - iters
+
+
+def compute_grid_gpu(config: Config) raises -> Grid:
+    var w = config.width
+    var h = config.height
+    var grid = Grid(w, h)
+    var ctx = DeviceContext()
+    var buf = ctx.enqueue_create_buffer[DType.int32](w * h)
+
+    ctx.enqueue_function[mandelbrot_kernel_gpu](
+        buf,
+        Int32(w), Int32(h),
+        Float32(config.ll_x), Float32(config.ur_y),
+        Float32(config.ur_x - config.ll_x) / Float32(w),
+        Float32(config.ur_y - config.ll_y) / Float32(h),
+        Int32(config.max_iter),
+        grid_dim=(ceildiv(w, 16), ceildiv(h, 16)),
+        block_dim=(16, 16),
+    )
+    buf.enqueue_copy_to(grid.data)
+    ctx.synchronize()
+    _ = buf^  # keep the buffer alive until the copy is done
+    return grid^
 
 def cnt2char(value: Int, max_iter: Int) -> String:
     """Maps an iteration count to an ASCII character."""
@@ -253,6 +309,8 @@ def parse_arg(arg: String, mut config: Config) raises:
         config.png = atol(value) != 0
     elif key == "simd":
         config.simd = atol(value) != 0
+    elif key == "gpu":
+        config.gpu = atol(value) != 0
     elif key == "parallel":
         config.parallel = atol(value) != 0
     elif key == "ll_x":
@@ -266,7 +324,7 @@ def parse_arg(arg: String, mut config: Config) raises:
     elif key == "max_iter":
         config.max_iter = atol(value)
     else:
-        print("Warning: Unknown parameter '" + key + "'")
+        print("Warning: Unknown parameter '" + key + "'", file=stderr)
 
 
 def main() raises:
@@ -275,7 +333,11 @@ def main() raises:
     for i in range(1, len(argv())):
         parse_arg(String(argv()[i]), config)
 
-    var grid = compute_grid(config)
+    var grid: Grid
+    if config.gpu:
+        grid = compute_grid_gpu(config)
+    else:
+        grid = compute_grid(config)
     if config.png:
         gptext_output_grid(config, grid)
     else:
