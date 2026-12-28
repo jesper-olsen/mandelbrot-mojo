@@ -1,26 +1,27 @@
 """
 Generates Mandelbrot set visualizations in ASCII or as gnuplot text data.
 
-Mojo 1.0 port of the mandelbrot-c reference implementation - part of a
-cross-language Mandelbrot comparison project. Command-line arguments are
-parsed in `key=value` form.
+Command-line arguments are parsed in `key=value` form.
 
 Build:
-    mojo build mandelbrot.mojo
+    mojo build mandelbrot_simd.mojo
 
 Usage:
-    ./mandelbrot
-    ./mandelbrot width=120 ll_x=-0.75 ll_y=0.1 ur_x=-0.74 ur_y=0.11
-    ./mandelbrot png=1 width=800 height=600 > mandelbrot.dat
+    ./mandelbrot_simd
+    ./mandelbrot_simd width=120 ll_x=-0.75 ll_y=0.1 ur_x=-0.74 ur_y=0.11
+    ./mandelbrot_simd png=1 width=800 height=600 > mandelbrot.dat
 
     # SIMD-vectorized, single-threaded (float32 kernel)
-    ./mandelbrot simd=1 png=1 width=5000 height=5000 > image.dat
+    ./mandelbrot_simd simd=1 png=1 width=5000 height=5000 > image.dat
 
     # Scalar, parallelized across rows
-    ./mandelbrot parallel=1 png=1 width=5000 height=5000 > image.dat
+    ./mandelbrot_simd parallel=1 png=1 width=5000 height=5000 > image.dat
 
     # SIMD-vectorized AND parallelized across rows
-    ./mandelbrot simd=1 parallel=1 png=1 width=5000 height=5000 > image.dat
+    ./mandelbrot_simd simd=1 parallel=1 png=1 width=5000 height=5000 > image.dat
+
+    # GPU processing 
+    ./mandelbrot_simd simd=0 parallel=0 gpu=1 png=1 width=5000 height=5000 > image.dat
 """
 
 from std.sys import argv, simd_width_of, num_physical_cores, stdout, stderr
@@ -295,7 +296,7 @@ def parse_arg(arg: String, mut config: Config) raises:
     """Parses a single 'key=value' command-line argument."""
     var parts = arg.split("=")
     if len(parts) != 2:
-        print("Warning: Ignoring invalid argument '" + arg + "'")
+        print("Warning: Ignoring invalid argument '" + arg + "'", file=stderr)
         return
 
     var key = String(parts[0])

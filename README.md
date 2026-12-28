@@ -54,6 +54,7 @@ You will need the following installed:
 ```sh
 pixi shell
 mojo build mandelbrot.mojo
+mojo build mandelbrot_simd.mojo
 ```
 
 ---
@@ -103,6 +104,12 @@ Benchmarks were run on an **Apple M5** system with Mojo 1.3.0 (421b1046)
 
 The `mandelbrot_simd` executable implements simd, multi-threading and gpu optimisations - multi-threading is using mojo's parallelize function from the
 standard library. It sets up 4 threads on a M5 (which has 4 super cores + 6 efficiency cores) - this can not be increased.
+
+The M5 GPU has 8 cores:
+```
+system_profiler SPDisplaysDataType | grep "Total Number of Cores"
+      Total Number of Cores: 8
+```
 
 **Generating a 1000x750 data file:**
 ```sh
