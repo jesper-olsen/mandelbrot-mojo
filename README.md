@@ -44,7 +44,7 @@ Single Thread/Multi-thread shows the number of seconds it takes to do a 5000x500
 
 You will need the following installed:
 
-1. [Pixi](https://pixi.sh) - manages the Mojo toolchain (pinned via `pixi.toml`/`pixi.lock` in this repo, Mojo 1.0.0).
+1. [Pixi](https://pixi.sh) - manages the Mojo toolchain 
 2. **Gnuplot** (required *only* for generating PNG images).
 
 ---
