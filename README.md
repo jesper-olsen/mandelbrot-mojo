@@ -54,7 +54,8 @@ You will need the following installed:
 There are two executables: 
 * mandelbrot - sequential program
 * mandelbrot_accel - parallel program: SIMD, threads and GPU acceleration.
-build them with:
+
+Build them with:
 
 ```sh
 pixi shell
